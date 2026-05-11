@@ -1,0 +1,4 @@
+flask>=2.0
+numpy>=1.21
+scikit-learn>=1.0
+python-dotenv>=0.19
