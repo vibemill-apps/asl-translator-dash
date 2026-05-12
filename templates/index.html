@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Language Translator - Recommendations</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Find Your Next Sign Language Translation Project</h1>
+        <p>Discover projects, tools, and research that match your interests.</p>
+        <form method="POST" action="{{ url_for('index') }}" class="search-form">
+            <div class="tag-select">
+                <label>Select your interests (click to toggle):</label><br>
+                {% set all_tags = ['on-device', 'real-time', 'mobile', 'edge-ai', 'tensorflow-lite', 'mediapipe', 'wearable', 'privacy', 'high-accuracy', 'research', 'dataset', 'bidirectional', 'accessibility', 'offline'] %}
+                {% for tag in all_tags %}
+                    <input type="checkbox" id="tag-{{ tag }}" name="tags" value="{{ tag }}" {{ 'checked' if tag in tags else '' }}>
+                    <label for="tag-{{ tag }}">{{ tag }}</label>
+                {% endfor %}
+            </div>
+            <div class="prompt-input">
+                <label for="prompt">Or describe what you're looking for:</label><br>
+                <input type="text" id="prompt" name="prompt" placeholder="e.g., offline translation for iOS">
+            </div>
+            <div class="actions">
+                <button type="submit">Get Recommendations</button>
+                <a href="{{ url_for('regenerate') }}" class="btn btn-secondary">Surprise Me</a>
+            </div>
+        </form>
+        <div class="results">
+            {% if recommendations %}
+                <h2>Recommendations</h2>
+                <div class="cards">
+                {% for rec in recommendations %}
+                    <div class="card" data-id="{{ rec.item.id }}">
+                        <h3>{{ rec.item.title }}</h3>
+                        <p class="description">{{ rec.item.description }}</p>
+                        <p class="explanation">{{ rec.explanation }}</p>
+                        <div class="feedback">
+                            <button class="thumbs-up" data-id="{{ rec.item.id }}" data-action="up">👍</button>
+                            <button class="thumbs-down" data-id="{{ rec.item.id }}" data-action="down">👎</button>
+                            <span class="feedback-msg"></span>
+                        </div>
+                        <div class="details" style="display:none;">
+                            <h4>Details</h4>
+                            <p>Tags: {{ rec.item.tags | join(', ') }}</p>
+                            <p>Score: {{ rec.score }}</p>
+                        </div>
+                        <button class="toggle-details" data-id="{{ rec.item.id }}">Tell me more</button>
+                    </div>
+                {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <h2>Not sure where to start?</h2>
+                    <p>Here are some popular recommendations to get you started:</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    <script>
+        // Toggle details
+        document.querySelectorAll('.toggle-details').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const card = this.parentElement;
+                const details = card.querySelector('.details');
+                if (details.style.display === 'none') {
+                    details.style.display = 'block';
+                    this.textContent = 'Show less';
+                } else {
+                    details.style.display = 'none';
+                    this.textContent = 'Tell me more';
+                }
+            });
+        });
+
+        // Thumbs up/down via AJAX with animated feedback
+        document.querySelectorAll('.thumbs-up, .thumbs-down').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const itemId = this.dataset.id;
+                const isUp = this.classList.contains('thumbs-up');
+                const card = this.closest('.card');
+                const msgSpan = card.querySelector('.feedback-msg');
+                // Immediately show a "sending" state
+                this.style.opacity = '0.6';
+                fetch('{{ url_for("feedback") }}', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({item_id: itemId, thumbs_up: isUp})
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        // Show success message with animation
+                        msgSpan.textContent = '✓ Feedback saved';
+                        msgSpan.classList.add('show');
+                        // Reset button opacity
+                        this.style.opacity = '1';
+                        // After 2 seconds, fade out the message
+                        setTimeout(() => {
+                            msgSpan.classList.remove('show');
+                            msgSpan.classList.add('fade-out');
+                            setTimeout(() => {
+                                msgSpan.textContent = '';
+                                msgSpan.classList.remove('fade-out');
+                            }, 500);
+                        }, 2000);
+                    } else {
+                        msgSpan.textContent = 'Error saving feedback';
+                        msgSpan.classList.add('show');
+                        this.style.opacity = '1';
+                    }
+                })
+                .catch(() => {
+                    msgSpan.textContent = 'Network error';
+                    msgSpan.classList.add('show');
+                    this.style.opacity = '1';
+                });
+            });
+        });
+    </script>
+</body>
+</html>
+<!-- works -->
